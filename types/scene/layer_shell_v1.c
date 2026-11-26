@@ -107,7 +107,9 @@ void wlr_scene_layer_surface_v1_configure(
 
 	wlr_scene_node_set_position(&scene_layer_surface->tree->node, box.x, box.y);
 
-	if (box.width != (int)layer_surface->scheduled.width ||
+	bool configured = layer_surface->configured ||
+		!wl_list_empty(&layer_surface->configure_list);
+	if (!configured || box.width != (int)layer_surface->scheduled.width ||
 			box.height != (int)layer_surface->scheduled.height) {
 		wlr_layer_surface_v1_configure(layer_surface, box.width, box.height);
 	}
