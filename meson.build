@@ -1,7 +1,7 @@
 project(
 	'wlroots',
 	'c',
-	version: '0.20.2',
+	version: '0.20.3',
 	license: 'MIT',
 	meson_version: '>=1.3',
 	default_options: [
