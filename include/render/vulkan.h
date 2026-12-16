@@ -105,7 +105,7 @@ const struct wlr_vk_format *vulkan_get_format_list(size_t *len);
 const struct wlr_vk_format *vulkan_get_format_from_drm(uint32_t drm_format);
 
 struct wlr_vk_format_modifier_props {
-	VkDrmFormatModifierPropertiesEXT props;
+	VkDrmFormatModifierProperties2EXT props;
 	VkExtent2D max_extent;
 	bool has_mutable_srgb;
 };
@@ -115,7 +115,7 @@ struct wlr_vk_format_props {
 
 	struct {
 		VkExtent2D max_extent;
-		VkFormatFeatureFlags features;
+		VkFormatFeatureFlags2 features;
 		bool has_mutable_srgb;
 	} shm;
 

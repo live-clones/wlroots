@@ -259,29 +259,29 @@ const VkImageUsageFlags vulkan_dma_tex_usage =
 	VK_IMAGE_USAGE_SAMPLED_BIT |
 	VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 
-static const VkFormatFeatureFlags render_features =
-	VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT |
-	VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT;
-static const VkFormatFeatureFlags shm_tex_features =
-	VK_FORMAT_FEATURE_TRANSFER_SRC_BIT |
-	VK_FORMAT_FEATURE_TRANSFER_DST_BIT |
-	VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT |
+static const VkFormatFeatureFlags2 render_features =
+	VK_FORMAT_FEATURE_2_COLOR_ATTACHMENT_BIT |
+	VK_FORMAT_FEATURE_2_COLOR_ATTACHMENT_BLEND_BIT;
+static const VkFormatFeatureFlags2 shm_tex_features =
+	VK_FORMAT_FEATURE_2_TRANSFER_SRC_BIT |
+	VK_FORMAT_FEATURE_2_TRANSFER_DST_BIT |
+	VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_BIT |
 	// NOTE: we don't strictly require this, we could create a NEAREST
 	// sampler for formats that need it, in case this ever makes problems.
-	VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
-static const VkFormatFeatureFlags dma_tex_features =
-	VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT |
+	VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+static const VkFormatFeatureFlags2 dma_tex_features =
+	VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_BIT |
 	// NOTE: we don't strictly require this, we could create a NEAREST
 	// sampler for formats that need it, in case this ever makes problems.
-	VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
-static const VkFormatFeatureFlags ycbcr_tex_features =
-	VK_FORMAT_FEATURE_SAMPLED_IMAGE_YCBCR_CONVERSION_LINEAR_FILTER_BIT |
-	VK_FORMAT_FEATURE_MIDPOINT_CHROMA_SAMPLES_BIT;
+	VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+static const VkFormatFeatureFlags2 ycbcr_tex_features =
+	VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_YCBCR_CONVERSION_LINEAR_FILTER_BIT |
+	VK_FORMAT_FEATURE_2_MIDPOINT_CHROMA_SAMPLES_BIT;
 
 // vk_format_variant should be set to 0=VK_FORMAT_UNDEFINED when not used
 static bool query_modifier_usage_support(struct wlr_vk_device *dev, VkFormat vk_format,
 		VkFormat vk_format_variant, VkImageUsageFlags usage,
-		const VkDrmFormatModifierPropertiesEXT *m,
+		const VkDrmFormatModifierProperties2EXT *m,
 		struct wlr_vk_format_modifier_props *out, const char **errmsg) {
 	VkResult res;
 	*errmsg = NULL;
@@ -394,8 +394,8 @@ static bool query_shm_support(struct wlr_vk_device *dev, VkFormat vk_format,
 
 static bool query_modifier_support(struct wlr_vk_device *dev,
 		struct wlr_vk_format_props *props, size_t modifier_count) {
-	VkDrmFormatModifierPropertiesListEXT modp = {
-		.sType = VK_STRUCTURE_TYPE_DRM_FORMAT_MODIFIER_PROPERTIES_LIST_EXT,
+	VkDrmFormatModifierPropertiesList2EXT modp = {
+		.sType = VK_STRUCTURE_TYPE_DRM_FORMAT_MODIFIER_PROPERTIES_LIST_2_EXT,
 		.drmFormatModifierCount = modifier_count,
 	};
 	VkFormatProperties2 fmtp = {
@@ -428,7 +428,7 @@ static bool query_modifier_support(struct wlr_vk_device *dev,
 
 	bool found = false;
 	for (uint32_t i = 0; i < modp.drmFormatModifierCount; ++i) {
-		VkDrmFormatModifierPropertiesEXT m = modp.pDrmFormatModifierProperties[i];
+		VkDrmFormatModifierProperties2EXT m = modp.pDrmFormatModifierProperties[i];
 		char render_status[256], texture_status[256];
 
 		// check that specific modifier for render usage
@@ -464,7 +464,7 @@ static bool query_modifier_support(struct wlr_vk_device *dev,
 
 		// check that specific modifier for texture usage
 		errmsg = "unknown error";
-		VkFormatFeatureFlags features = dma_tex_features;
+		VkFormatFeatureFlags2 features = dma_tex_features;
 		if (vulkan_format_is_ycbcr(&props->format)) {
 			features |= ycbcr_tex_features;
 		}
@@ -519,12 +519,16 @@ void vulkan_format_props_query(struct wlr_vk_device *dev,
 		format_name ? format_name : "<unknown>", format->drm);
 	free(format_name);
 
-	VkDrmFormatModifierPropertiesListEXT modp = {
-		.sType = VK_STRUCTURE_TYPE_DRM_FORMAT_MODIFIER_PROPERTIES_LIST_EXT,
+	VkDrmFormatModifierPropertiesList2EXT modp = {
+		.sType = VK_STRUCTURE_TYPE_DRM_FORMAT_MODIFIER_PROPERTIES_LIST_2_EXT,
+	};
+	VkFormatProperties3 fmtp3 = {
+		.sType = VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_3,
+		.pNext = &modp,
 	};
 	VkFormatProperties2 fmtp = {
 		.sType = VK_STRUCTURE_TYPE_FORMAT_PROPERTIES_2,
-		.pNext = &modp,
+		.pNext = &fmtp3,
 	};
 
 	vkGetPhysicalDeviceFormatProperties2(dev->phdev, format->vk, &fmtp);
@@ -538,7 +542,7 @@ void vulkan_format_props_query(struct wlr_vk_device *dev,
 	// shm texture properties
 	char shm_texture_status[256];
 	const char *errmsg = "unknown error";
-	if ((fmtp.formatProperties.optimalTilingFeatures & shm_tex_features) == shm_tex_features &&
+	if ((fmtp3.optimalTilingFeatures & shm_tex_features) == shm_tex_features &&
 			!vulkan_format_is_ycbcr(format) && format_info != NULL) {
 		VkImageFormatProperties ifmtp;
 		bool supported = false, has_mutable_srgb = false;
@@ -553,7 +557,7 @@ void vulkan_format_props_query(struct wlr_vk_device *dev,
 		if (supported) {
 			props.shm.max_extent.width = ifmtp.maxExtent.width;
 			props.shm.max_extent.height = ifmtp.maxExtent.height;
-			props.shm.features = fmtp.formatProperties.optimalTilingFeatures;
+			props.shm.features = fmtp3.optimalTilingFeatures;
 			props.shm.has_mutable_srgb = has_mutable_srgb;
 
 			wlr_drm_format_set_add(&dev->shm_texture_formats,
