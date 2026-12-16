@@ -262,21 +262,51 @@ const VkImageUsageFlags vulkan_dma_tex_usage =
 static const VkFormatFeatureFlags2 render_features =
 	VK_FORMAT_FEATURE_2_COLOR_ATTACHMENT_BIT |
 	VK_FORMAT_FEATURE_2_COLOR_ATTACHMENT_BLEND_BIT;
-static const VkFormatFeatureFlags2 shm_tex_features =
-	VK_FORMAT_FEATURE_2_TRANSFER_SRC_BIT |
-	VK_FORMAT_FEATURE_2_TRANSFER_DST_BIT |
-	VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_BIT |
-	// NOTE: we don't strictly require this, we could create a NEAREST
-	// sampler for formats that need it, in case this ever makes problems.
-	VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
-static const VkFormatFeatureFlags2 dma_tex_features =
-	VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_BIT |
-	// NOTE: we don't strictly require this, we could create a NEAREST
-	// sampler for formats that need it, in case this ever makes problems.
-	VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
-static const VkFormatFeatureFlags2 ycbcr_tex_features =
-	VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_YCBCR_CONVERSION_LINEAR_FILTER_BIT |
-	VK_FORMAT_FEATURE_2_MIDPOINT_CHROMA_SAMPLES_BIT;
+
+static bool check_shm_tex_features(const VkFormatFeatureFlags2 features) {
+	static const VkFormatFeatureFlags2 shm_tex_features_base =
+		VK_FORMAT_FEATURE_2_TRANSFER_SRC_BIT |
+		VK_FORMAT_FEATURE_2_TRANSFER_DST_BIT |
+		VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_BIT;
+	static const VkFormatFeatureFlags2 linear_filter_2d_features =
+		VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_FILTER_LINEAR_BIT |
+		VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_FILTER_LINEAR_2D_BIT_IMG;
+
+	if ((features & shm_tex_features_base) != shm_tex_features_base) {
+		return false;
+	}
+
+	if (!(features & linear_filter_2d_features)) {
+		return false;
+	}
+
+	return true;
+}
+
+static bool check_dma_tex_features(const VkFormatFeatureFlags2 features, bool ycbcr) {
+	static const VkFormatFeatureFlags2 dma_tex_features_base =
+		VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_BIT;
+	static const VkFormatFeatureFlags2 ycbcr_tex_features =
+		VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_YCBCR_CONVERSION_LINEAR_FILTER_BIT |
+		VK_FORMAT_FEATURE_2_MIDPOINT_CHROMA_SAMPLES_BIT;
+	static const VkFormatFeatureFlags2 linear_filter_2d_features =
+		VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_FILTER_LINEAR_BIT |
+		VK_FORMAT_FEATURE_2_SAMPLED_IMAGE_FILTER_LINEAR_2D_BIT_IMG;
+
+	if ((features & dma_tex_features_base) != dma_tex_features_base) {
+		return false;
+	}
+
+	if (ycbcr && (features & dma_tex_features_base) != ycbcr_tex_features) {
+		return false;
+	}
+
+	if (!(features & linear_filter_2d_features)) {
+		return false;
+	}
+
+	return true;
+}
 
 // vk_format_variant should be set to 0=VK_FORMAT_UNDEFINED when not used
 static bool query_modifier_usage_support(struct wlr_vk_device *dev, VkFormat vk_format,
@@ -464,11 +494,8 @@ static bool query_modifier_support(struct wlr_vk_device *dev,
 
 		// check that specific modifier for texture usage
 		errmsg = "unknown error";
-		VkFormatFeatureFlags2 features = dma_tex_features;
-		if (vulkan_format_is_ycbcr(&props->format)) {
-			features |= ycbcr_tex_features;
-		}
-		if ((m.drmFormatModifierTilingFeatures & features) == features) {
+		if (check_dma_tex_features(m.drmFormatModifierTilingFeatures,
+				vulkan_format_is_ycbcr(&props->format))) {
 			struct wlr_vk_format_modifier_props p = {0};
 			bool supported = false;
 			if (query_modifier_usage_support(dev, props->format.vk,
@@ -542,7 +569,7 @@ void vulkan_format_props_query(struct wlr_vk_device *dev,
 	// shm texture properties
 	char shm_texture_status[256];
 	const char *errmsg = "unknown error";
-	if ((fmtp3.optimalTilingFeatures & shm_tex_features) == shm_tex_features &&
+	if (check_shm_tex_features(fmtp3.optimalTilingFeatures) &&
 			!vulkan_format_is_ycbcr(format) && format_info != NULL) {
 		VkImageFormatProperties ifmtp;
 		bool supported = false, has_mutable_srgb = false;
