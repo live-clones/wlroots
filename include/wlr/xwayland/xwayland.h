@@ -121,6 +121,25 @@ enum wlr_xwayland_net_wm_window_type {
 };
 
 /**
+ * Actions a compositor allows an X11 client to perform, advertised through
+ * _NET_WM_ALLOWED_ACTIONS.
+ */
+enum wlr_xwayland_allowed_action {
+	WLR_XWAYLAND_ALLOWED_ACTION_MOVE = 1 << 0,
+	WLR_XWAYLAND_ALLOWED_ACTION_RESIZE = 1 << 1,
+	WLR_XWAYLAND_ALLOWED_ACTION_MINIMIZE = 1 << 2,
+	WLR_XWAYLAND_ALLOWED_ACTION_MAXIMIZE_HORZ = 1 << 3,
+	WLR_XWAYLAND_ALLOWED_ACTION_MAXIMIZE_VERT = 1 << 4,
+	WLR_XWAYLAND_ALLOWED_ACTION_FULLSCREEN = 1 << 5,
+	WLR_XWAYLAND_ALLOWED_ACTION_CHANGE_DESKTOP = 1 << 6,
+	WLR_XWAYLAND_ALLOWED_ACTION_CLOSE = 1 << 7,
+	WLR_XWAYLAND_ALLOWED_ACTION_SHADE = 1 << 8,
+	WLR_XWAYLAND_ALLOWED_ACTION_STICK = 1 << 9,
+	WLR_XWAYLAND_ALLOWED_ACTION_ABOVE = 1 << 10,
+	WLR_XWAYLAND_ALLOWED_ACTION_BELOW = 1 << 11,
+};
+
+/**
  * An Xwayland user interface component. It has an absolute position in
  * layout-local coordinates.
  *
@@ -191,6 +210,9 @@ struct wlr_xwayland_surface {
 	bool above;
 	bool below;
 	bool demands_attention;
+
+	uint32_t allowed_actions;
+	bool allowed_actions_set; // 0 is a valid mask
 
 	bool has_alpha;
 	bool has_input_shape;
@@ -339,6 +361,9 @@ void wlr_xwayland_surface_set_below(
 
 void wlr_xwayland_surface_set_demands_attention(
 	struct wlr_xwayland_surface *surface, bool demands_attention);
+
+void wlr_xwayland_surface_set_allowed_actions(
+	struct wlr_xwayland_surface *surface, uint32_t actions);
 
 void wlr_xwayland_set_seat(struct wlr_xwayland *xwayland,
 	struct wlr_seat *seat);

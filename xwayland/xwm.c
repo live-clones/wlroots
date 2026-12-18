@@ -105,6 +105,19 @@ static const char *const atom_map[ATOM_LAST] = {
 	[NET_CLIENT_LIST] = "_NET_CLIENT_LIST",
 	[NET_CLIENT_LIST_STACKING] = "_NET_CLIENT_LIST_STACKING",
 	[NET_WORKAREA] = "_NET_WORKAREA",
+	[NET_WM_ALLOWED_ACTIONS] = "_NET_WM_ALLOWED_ACTIONS",
+	[NET_WM_ACTION_MOVE] = "_NET_WM_ACTION_MOVE",
+	[NET_WM_ACTION_RESIZE] = "_NET_WM_ACTION_RESIZE",
+	[NET_WM_ACTION_MINIMIZE] = "_NET_WM_ACTION_MINIMIZE",
+	[NET_WM_ACTION_SHADE] = "_NET_WM_ACTION_SHADE",
+	[NET_WM_ACTION_STICK] = "_NET_WM_ACTION_STICK",
+	[NET_WM_ACTION_MAXIMIZE_HORZ] = "_NET_WM_ACTION_MAXIMIZE_HORZ",
+	[NET_WM_ACTION_MAXIMIZE_VERT] = "_NET_WM_ACTION_MAXIMIZE_VERT",
+	[NET_WM_ACTION_FULLSCREEN] = "_NET_WM_ACTION_FULLSCREEN",
+	[NET_WM_ACTION_CHANGE_DESKTOP] = "_NET_WM_ACTION_CHANGE_DESKTOP",
+	[NET_WM_ACTION_CLOSE] = "_NET_WM_ACTION_CLOSE",
+	[NET_WM_ACTION_ABOVE] = "_NET_WM_ACTION_ABOVE",
+	[NET_WM_ACTION_BELOW] = "_NET_WM_ACTION_BELOW",
 };
 
 #define STARTUP_INFO_REMOVE_PREFIX "remove: ID="
@@ -590,6 +603,77 @@ static void xwm_surface_activate(struct wlr_xwm *xwm,
 
 	xwm_set_focused_window(xwm, xsurface);
 	xwm_schedule_flush(xwm);
+}
+
+static void xsurface_update_net_wm_allowed_actions(
+		struct wlr_xwayland_surface *xsurface) {
+	struct wlr_xwm *xwm = xsurface->xwm;
+
+	if (xsurface->override_redirect) {
+		xcb_delete_property(xwm->xcb_conn,
+			xsurface->window_id,
+			xwm->atoms[NET_WM_ALLOWED_ACTIONS]);
+		return;
+	}
+	if (!xsurface->allowed_actions_set) {
+		return;
+	}
+
+	uint32_t property[12];
+	size_t i = 0;
+	if (xsurface->allowed_actions & WLR_XWAYLAND_ALLOWED_ACTION_MOVE) {
+		property[i++] = xwm->atoms[NET_WM_ACTION_MOVE];
+	}
+	if (xsurface->allowed_actions & WLR_XWAYLAND_ALLOWED_ACTION_RESIZE) {
+		property[i++] = xwm->atoms[NET_WM_ACTION_RESIZE];
+	}
+	if (xsurface->allowed_actions & WLR_XWAYLAND_ALLOWED_ACTION_MINIMIZE) {
+		property[i++] = xwm->atoms[NET_WM_ACTION_MINIMIZE];
+	}
+	if (xsurface->allowed_actions &
+			WLR_XWAYLAND_ALLOWED_ACTION_SHADE) {
+		property[i++] = xwm->atoms[NET_WM_ACTION_SHADE];
+	}
+	if (xsurface->allowed_actions &
+			WLR_XWAYLAND_ALLOWED_ACTION_STICK) {
+		property[i++] = xwm->atoms[NET_WM_ACTION_STICK];
+	}
+	if (xsurface->allowed_actions &
+			WLR_XWAYLAND_ALLOWED_ACTION_MAXIMIZE_HORZ) {
+		property[i++] = xwm->atoms[NET_WM_ACTION_MAXIMIZE_HORZ];
+	}
+	if (xsurface->allowed_actions &
+			WLR_XWAYLAND_ALLOWED_ACTION_MAXIMIZE_VERT) {
+		property[i++] = xwm->atoms[NET_WM_ACTION_MAXIMIZE_VERT];
+	}
+	if (xsurface->allowed_actions &
+			WLR_XWAYLAND_ALLOWED_ACTION_FULLSCREEN) {
+		property[i++] = xwm->atoms[NET_WM_ACTION_FULLSCREEN];
+	}
+	if (xsurface->allowed_actions &
+			WLR_XWAYLAND_ALLOWED_ACTION_CHANGE_DESKTOP) {
+		property[i++] = xwm->atoms[NET_WM_ACTION_CHANGE_DESKTOP];
+	}
+	if (xsurface->allowed_actions & WLR_XWAYLAND_ALLOWED_ACTION_CLOSE) {
+		property[i++] = xwm->atoms[NET_WM_ACTION_CLOSE];
+	}
+	if (xsurface->allowed_actions &
+			WLR_XWAYLAND_ALLOWED_ACTION_ABOVE) {
+		property[i++] = xwm->atoms[NET_WM_ACTION_ABOVE];
+	}
+	if (xsurface->allowed_actions &
+			WLR_XWAYLAND_ALLOWED_ACTION_BELOW) {
+		property[i++] = xwm->atoms[NET_WM_ACTION_BELOW];
+	}
+	assert(i <= sizeof(property) / sizeof(property[0]));
+
+	xcb_change_property(xwm->xcb_conn,
+		XCB_PROP_MODE_REPLACE,
+		xsurface->window_id,
+		xwm->atoms[NET_WM_ALLOWED_ACTIONS],
+		XCB_ATOM_ATOM,
+		32,
+		i, property);
 }
 
 static void xsurface_set_net_wm_state(struct wlr_xwayland_surface *xsurface) {
@@ -1454,6 +1538,9 @@ static void xwm_update_override_redirect(struct wlr_xwayland_surface *xsurface,
 	} else if (xsurface->surface != NULL && xsurface->surface->mapped) {
 		wlr_xwayland_surface_restack(xsurface, NULL, XCB_STACK_MODE_BELOW);
 	}
+
+	xsurface_update_net_wm_allowed_actions(xsurface);
+	xwm_schedule_flush(xsurface->xwm);
 
 	wl_signal_emit_mutable(&xsurface->events.set_override_redirect, NULL);
 }
@@ -2866,6 +2953,19 @@ struct wlr_xwm *xwm_create(struct wlr_xwayland *xwayland, int wm_fd) {
 		xwm->atoms[NET_WM_STATE_DEMANDS_ATTENTION],
 		xwm->atoms[NET_CLIENT_LIST],
 		xwm->atoms[NET_CLIENT_LIST_STACKING],
+		xwm->atoms[NET_WM_ALLOWED_ACTIONS],
+		xwm->atoms[NET_WM_ACTION_MOVE],
+		xwm->atoms[NET_WM_ACTION_RESIZE],
+		xwm->atoms[NET_WM_ACTION_MINIMIZE],
+		xwm->atoms[NET_WM_ACTION_SHADE],
+		xwm->atoms[NET_WM_ACTION_STICK],
+		xwm->atoms[NET_WM_ACTION_MAXIMIZE_HORZ],
+		xwm->atoms[NET_WM_ACTION_MAXIMIZE_VERT],
+		xwm->atoms[NET_WM_ACTION_FULLSCREEN],
+		xwm->atoms[NET_WM_ACTION_CHANGE_DESKTOP],
+		xwm->atoms[NET_WM_ACTION_CLOSE],
+		xwm->atoms[NET_WM_ACTION_ABOVE],
+		xwm->atoms[NET_WM_ACTION_BELOW],
 	};
 	xcb_change_property(xwm->xcb_conn,
 		XCB_PROP_MODE_REPLACE,
@@ -2985,6 +3085,17 @@ void wlr_xwayland_surface_set_demands_attention(struct wlr_xwayland_surface *sur
 		bool demands_attention) {
 	surface->demands_attention = demands_attention;
 	xsurface_set_net_wm_state(surface);
+	xwm_schedule_flush(surface->xwm);
+}
+
+void wlr_xwayland_surface_set_allowed_actions(
+		struct wlr_xwayland_surface *surface, uint32_t actions) {
+	if (surface->allowed_actions_set && surface->allowed_actions == actions) {
+		return;
+	}
+	surface->allowed_actions = actions;
+	surface->allowed_actions_set = true;
+	xsurface_update_net_wm_allowed_actions(surface);
 	xwm_schedule_flush(surface->xwm);
 }
 
