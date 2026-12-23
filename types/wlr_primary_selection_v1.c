@@ -204,6 +204,12 @@ static void device_handle_set_selection(struct wl_client *client,
 		return;
 	}
 
+	struct wlr_seat_client *seat_client =
+		wlr_seat_client_for_wl_client(device->seat, client);
+	if (!seat_client) {
+		return;
+	}
+
 	struct client_data_source *client_source = NULL;
 	if (source_resource != NULL) {
 		client_source = client_data_source_from_resource(source_resource);
@@ -214,9 +220,6 @@ static void device_handle_set_selection(struct wl_client *client,
 		client_source->finalized = true;
 		source = &client_source->source;
 	}
-
-	struct wlr_seat_client *seat_client =
-		wlr_seat_client_for_wl_client(device->seat, client);
 
 	wlr_seat_request_set_primary_selection(device->seat, seat_client, source, serial);
 }
