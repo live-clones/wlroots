@@ -327,7 +327,7 @@ static void xdg_toplevel_handle_resize(struct wl_client *client,
 
 	uint32_t version = wl_resource_get_version(toplevel->base->resource);
 	if (!xdg_toplevel_resize_edge_is_valid(edges, version)) {
-		wl_resource_post_error(toplevel->base->resource,
+		wl_resource_post_error(resource,
 			XDG_TOPLEVEL_ERROR_INVALID_RESIZE_EDGE,
 			"provided value is not a valid variant of the resize_edge enum");
 		return;
