@@ -304,6 +304,20 @@ static void queue_tool_frame(struct wlr_tablet_tool_client_v2 *tool) {
 	}
 }
 
+static void send_tablet_tool_down(struct wlr_tablet_v2_tablet_tool *tool) {
+	if (!tool->current_client) {
+		return;
+	}
+
+	uint32_t serial = wlr_seat_client_next_serial(
+		tool->current_client->seat->seat_client);
+
+	zwp_tablet_tool_v2_send_down(tool->current_client->resource, serial);
+	queue_tool_frame(tool->current_client);
+
+	tool->down_serial = serial;
+}
+
 static void handle_tablet_tool_surface_destroy(struct wl_listener *listener,
 		void *data) {
 	struct wlr_tablet_v2_tablet_tool *tool =
@@ -375,7 +389,7 @@ void wlr_send_tablet_v2_tablet_tool_proximity_in(
 			ZWP_TABLET_PAD_V2_BUTTON_STATE_PRESSED);
 	}
 	if (tool->is_down) {
-		wlr_send_tablet_v2_tablet_tool_down(tool);
+		send_tablet_tool_down(tool);
 	}
 
 	queue_tool_frame(tool_client);
@@ -509,16 +523,7 @@ void wlr_send_tablet_v2_tablet_tool_down(struct wlr_tablet_v2_tablet_tool *tool)
 	}
 
 	tool->is_down = true;
-	if (tool->current_client) {
-		uint32_t serial = wlr_seat_client_next_serial(
-			tool->current_client->seat->seat_client);
-
-		zwp_tablet_tool_v2_send_down(tool->current_client->resource,
-			serial);
-		queue_tool_frame(tool->current_client);
-
-		tool->down_serial = serial;
-	}
+	send_tablet_tool_down(tool);
 }
 
 void wlr_send_tablet_v2_tablet_tool_up(struct wlr_tablet_v2_tablet_tool *tool) {
