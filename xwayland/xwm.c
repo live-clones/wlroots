@@ -1478,7 +1478,8 @@ static void xwm_handle_create_notify(struct wlr_xwm *xwm,
 	if (ev->window == xwm->window ||
 			ev->window == xwm->primary_selection.window ||
 			ev->window == xwm->clipboard_selection.window ||
-			ev->window == xwm->dnd_selection.window) {
+			ev->window == xwm->dnd_selection.window ||
+			ev->window == xwm->no_focus_window) {
 		return;
 	}
 
