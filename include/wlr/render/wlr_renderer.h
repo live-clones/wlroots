@@ -84,6 +84,13 @@ const struct wlr_drm_format_set *wlr_renderer_get_texture_formats(
 	struct wlr_renderer *r, uint32_t buffer_caps);
 
 /**
+ * Get the supported render formats. Buffers allocated with a format from this
+ * list may be used with wlr_renderer_begin_buffer_pass().
+ */
+const struct wlr_drm_format_set *wlr_renderer_get_render_formats(
+	struct wlr_renderer *renderer);
+
+/**
  * Initializes wl_shm, linux-dmabuf and other buffer factory protocols.
  *
  * Returns false on failure.
